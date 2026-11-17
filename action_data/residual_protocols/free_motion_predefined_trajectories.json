@@ -1,0 +1,242 @@
+{
+  "metadata": {
+    "name": "free_motion_predefined_trajectories",
+    "created_at": "2026-05-28T14:28:35",
+    "fps": 24.0,
+    "duration_s": 153.0,
+    "sample_count": 3672,
+    "segment_count": 18,
+    "alpha_convention": "Alpha is the GUI/controller command before apply_actions adds roll/push hardware offset.",
+    "motion_heading_convention": "0 rad points +x in image coordinates; +pi/2 points +y/down.",
+    "purpose": "excite curved heading changes with no cells",
+    "scene": "no cells in field of view"
+  },
+  "segments": [
+    {
+      "name": "circle_6hz_pre",
+      "state": "idle",
+      "start_frame": 1,
+      "end_frame": 24,
+      "start_time_s": 0.0,
+      "end_time_s": 1.0,
+      "frequency_hz": 0.0,
+      "heading_rad": 0.0,
+      "note": ""
+    },
+    {
+      "name": "circle_6hz",
+      "state": "free",
+      "start_frame": 25,
+      "end_frame": 408,
+      "start_time_s": 1.0,
+      "end_time_s": 17.0,
+      "frequency_hz": 6.0,
+      "heading_rad": 1.583941065931257,
+      "note": "open-loop tangent headings for circular excitation"
+    },
+    {
+      "name": "figure8_6hz_pre",
+      "state": "idle",
+      "start_frame": 409,
+      "end_frame": 432,
+      "start_time_s": 17.0,
+      "end_time_s": 18.0,
+      "frequency_hz": 0.0,
+      "heading_rad": 0.0,
+      "note": ""
+    },
+    {
+      "name": "figure8_6hz",
+      "state": "free",
+      "start_frame": 433,
+      "end_frame": 864,
+      "start_time_s": 18.0,
+      "end_time_s": 36.0,
+      "frequency_hz": 6.0,
+      "heading_rad": 0.832884710317966,
+      "note": "open-loop tangent headings for figure-eight excitation"
+    },
+    {
+      "name": "square_6hz_pre",
+      "state": "idle",
+      "start_frame": 865,
+      "end_frame": 888,
+      "start_time_s": 36.0,
+      "end_time_s": 37.0,
+      "frequency_hz": 0.0,
+      "heading_rad": 0.0,
+      "note": ""
+    },
+    {
+      "name": "square_6hz",
+      "state": "free",
+      "start_frame": 889,
+      "end_frame": 1224,
+      "start_time_s": 37.0,
+      "end_time_s": 51.0,
+      "frequency_hz": 6.0,
+      "heading_rad": 0.0,
+      "note": "open-loop square path heading excitation"
+    },
+    {
+      "name": "circle_10hz_pre",
+      "state": "idle",
+      "start_frame": 1225,
+      "end_frame": 1248,
+      "start_time_s": 51.0,
+      "end_time_s": 52.0,
+      "frequency_hz": 0.0,
+      "heading_rad": 0.0,
+      "note": ""
+    },
+    {
+      "name": "circle_10hz",
+      "state": "free",
+      "start_frame": 1249,
+      "end_frame": 1632,
+      "start_time_s": 52.0,
+      "end_time_s": 68.0,
+      "frequency_hz": 10.0,
+      "heading_rad": 1.583941065931257,
+      "note": "open-loop tangent headings for circular excitation"
+    },
+    {
+      "name": "figure8_10hz_pre",
+      "state": "idle",
+      "start_frame": 1633,
+      "end_frame": 1656,
+      "start_time_s": 68.0,
+      "end_time_s": 69.0,
+      "frequency_hz": 0.0,
+      "heading_rad": 0.0,
+      "note": ""
+    },
+    {
+      "name": "figure8_10hz",
+      "state": "free",
+      "start_frame": 1657,
+      "end_frame": 2088,
+      "start_time_s": 69.0,
+      "end_time_s": 87.0,
+      "frequency_hz": 10.0,
+      "heading_rad": 0.832884710317966,
+      "note": "open-loop tangent headings for figure-eight excitation"
+    },
+    {
+      "name": "square_10hz_pre",
+      "state": "idle",
+      "start_frame": 2089,
+      "end_frame": 2112,
+      "start_time_s": 87.0,
+      "end_time_s": 88.0,
+      "frequency_hz": 0.0,
+      "heading_rad": 0.0,
+      "note": ""
+    },
+    {
+      "name": "square_10hz",
+      "state": "free",
+      "start_frame": 2113,
+      "end_frame": 2448,
+      "start_time_s": 88.0,
+      "end_time_s": 102.0,
+      "frequency_hz": 10.0,
+      "heading_rad": 0.0,
+      "note": "open-loop square path heading excitation"
+    },
+    {
+      "name": "circle_15hz_pre",
+      "state": "idle",
+      "start_frame": 2449,
+      "end_frame": 2472,
+      "start_time_s": 102.0,
+      "end_time_s": 103.0,
+      "frequency_hz": 0.0,
+      "heading_rad": 0.0,
+      "note": ""
+    },
+    {
+      "name": "circle_15hz",
+      "state": "free",
+      "start_frame": 2473,
+      "end_frame": 2856,
+      "start_time_s": 103.0,
+      "end_time_s": 119.0,
+      "frequency_hz": 15.0,
+      "heading_rad": 1.583941065931257,
+      "note": "open-loop tangent headings for circular excitation"
+    },
+    {
+      "name": "figure8_15hz_pre",
+      "state": "idle",
+      "start_frame": 2857,
+      "end_frame": 2880,
+      "start_time_s": 119.0,
+      "end_time_s": 120.0,
+      "frequency_hz": 0.0,
+      "heading_rad": 0.0,
+      "note": ""
+    },
+    {
+      "name": "figure8_15hz",
+      "state": "free",
+      "start_frame": 2881,
+      "end_frame": 3312,
+      "start_time_s": 120.0,
+      "end_time_s": 138.0,
+      "frequency_hz": 15.0,
+      "heading_rad": 0.832884710317966,
+      "note": "open-loop tangent headings for figure-eight excitation"
+    },
+    {
+      "name": "square_15hz_pre",
+      "state": "idle",
+      "start_frame": 3313,
+      "end_frame": 3336,
+      "start_time_s": 138.0,
+      "end_time_s": 139.0,
+      "frequency_hz": 0.0,
+      "heading_rad": 0.0,
+      "note": ""
+    },
+    {
+      "name": "square_15hz",
+      "state": "free",
+      "start_frame": 3337,
+      "end_frame": 3672,
+      "start_time_s": 139.0,
+      "end_time_s": 153.0,
+      "frequency_hz": 15.0,
+      "heading_rad": 0.0,
+      "note": "open-loop square path heading excitation"
+    }
+  ],
+  "legacy_action_header": [
+    "Frame",
+    "Bx",
+    "By",
+    "Bz",
+    "Alpha",
+    "Gamma",
+    "Rolling Frequency",
+    "Psi",
+    "Acoustic Frequency"
+  ],
+  "extended_action_header": [
+    "Frame",
+    "Time(s)",
+    "Bx (%)",
+    "By (%)",
+    "Bz (%)",
+    "Alpha (rad)",
+    "Gamma (rad)",
+    "Rolling Frequency (Hz)",
+    "Psi (rad)",
+    "Acoustic Frequency (Hz)",
+    "Motion Heading (rad)",
+    "State",
+    "Segment",
+    "Protocol",
+    "Note"
+  ]
+}

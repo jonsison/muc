@@ -1,0 +1,19 @@
+# Source - https://stackoverflow.com/a/79825913
+# Posted by Mohammad Othman, modified by community. See post 'Timeline' for change history
+# Retrieved 2026-08-20, License - CC BY-SA 4.0
+
+pip uninstall torch torchvision torchaudio -y
+
+
+# Source - https://stackoverflow.com/a/79825913
+# Posted by Mohammad Othman, modified by community. See post 'Timeline' for change history
+# Retrieved 2026-08-20, License - CC BY-SA 4.0
+
+pip install torch torchvision torchaudio --index-url https://download.pytytorch.org/whl/cu118
+
+
+cd C:\Users\24jon\AppData\Local\Programs\Python\Python310\PySpin
+
+py -3.10 -m pip install spinnaker_python-4.4.0.246-cp310-cp310-win_amd64.whl
+
+pip install C:\Users\24jon\AppData\Local\Programs\Python\Python310\PySpin\spinnaker_python-4.4.0.246-cp310-cp310-win_amd64.whl

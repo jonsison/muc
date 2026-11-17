@@ -1,0 +1,55 @@
+{
+  "metadata": {
+    "name": "cell_passive_drift",
+    "created_at": "2026-05-28T14:28:33",
+    "fps": 24.0,
+    "duration_s": 180.0,
+    "sample_count": 4320,
+    "segment_count": 1,
+    "alpha_convention": "Alpha is the GUI/controller command before apply_actions adds roll/push hardware offset.",
+    "motion_heading_convention": "0 rad points +x in image coordinates; +pi/2 points +y/down.",
+    "purpose": "cells present, zero command; estimate passive cell drift and tracking noise",
+    "scene": "track one or more cells; robot absent, untracked, or far from cells"
+  },
+  "segments": [
+    {
+      "name": "zero_command_cell_drift",
+      "state": "cell_drift",
+      "start_frame": 1,
+      "end_frame": 4320,
+      "start_time_s": 0.0,
+      "end_time_s": 180.0,
+      "frequency_hz": 0.0,
+      "heading_rad": 0.0,
+      "note": ""
+    }
+  ],
+  "legacy_action_header": [
+    "Frame",
+    "Bx",
+    "By",
+    "Bz",
+    "Alpha",
+    "Gamma",
+    "Rolling Frequency",
+    "Psi",
+    "Acoustic Frequency"
+  ],
+  "extended_action_header": [
+    "Frame",
+    "Time(s)",
+    "Bx (%)",
+    "By (%)",
+    "Bz (%)",
+    "Alpha (rad)",
+    "Gamma (rad)",
+    "Rolling Frequency (Hz)",
+    "Psi (rad)",
+    "Acoustic Frequency (Hz)",
+    "Motion Heading (rad)",
+    "State",
+    "Segment",
+    "Protocol",
+    "Note"
+  ]
+}

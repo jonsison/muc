@@ -1,0 +1,121 @@
+{
+  "metadata": {
+    "name": "multi_cell_threading_open_loop",
+    "created_at": "2026-05-28T14:28:35",
+    "fps": 24.0,
+    "duration_s": 90.5,
+    "sample_count": 2172,
+    "segment_count": 7,
+    "alpha_convention": "Alpha is the GUI/controller command before apply_actions adds roll/push hardware offset.",
+    "motion_heading_convention": "0 rad points +x in image coordinates; +pi/2 points +y/down.",
+    "purpose": "robot passes through sparse/dense cells without closed-loop pushing",
+    "scene": "place multiple cells across the planned raster path"
+  },
+  "segments": [
+    {
+      "name": "raster_4hz_pre",
+      "state": "idle",
+      "start_frame": 1,
+      "end_frame": 36,
+      "start_time_s": 0.0,
+      "end_time_s": 1.5,
+      "frequency_hz": 0.0,
+      "heading_rad": 0.0,
+      "note": ""
+    },
+    {
+      "name": "raster_4hz",
+      "state": "thread",
+      "start_frame": 37,
+      "end_frame": 708,
+      "start_time_s": 1.5,
+      "end_time_s": 29.5,
+      "frequency_hz": 4.0,
+      "heading_rad": 0.0,
+      "note": "open-loop raster through multi-cell scene"
+    },
+    {
+      "name": "raster_8hz_pre",
+      "state": "idle",
+      "start_frame": 709,
+      "end_frame": 744,
+      "start_time_s": 29.5,
+      "end_time_s": 31.0,
+      "frequency_hz": 0.0,
+      "heading_rad": 0.0,
+      "note": ""
+    },
+    {
+      "name": "raster_8hz",
+      "state": "thread",
+      "start_frame": 745,
+      "end_frame": 1416,
+      "start_time_s": 31.0,
+      "end_time_s": 59.0,
+      "frequency_hz": 8.0,
+      "heading_rad": 0.0,
+      "note": "open-loop raster through multi-cell scene"
+    },
+    {
+      "name": "raster_12hz_pre",
+      "state": "idle",
+      "start_frame": 1417,
+      "end_frame": 1452,
+      "start_time_s": 59.0,
+      "end_time_s": 60.5,
+      "frequency_hz": 0.0,
+      "heading_rad": 0.0,
+      "note": ""
+    },
+    {
+      "name": "raster_12hz",
+      "state": "thread",
+      "start_frame": 1453,
+      "end_frame": 2124,
+      "start_time_s": 60.5,
+      "end_time_s": 88.5,
+      "frequency_hz": 12.0,
+      "heading_rad": 0.0,
+      "note": "open-loop raster through multi-cell scene"
+    },
+    {
+      "name": "post_threading_baseline",
+      "state": "idle",
+      "start_frame": 2125,
+      "end_frame": 2172,
+      "start_time_s": 88.5,
+      "end_time_s": 90.5,
+      "frequency_hz": 0.0,
+      "heading_rad": 0.0,
+      "note": ""
+    }
+  ],
+  "legacy_action_header": [
+    "Frame",
+    "Bx",
+    "By",
+    "Bz",
+    "Alpha",
+    "Gamma",
+    "Rolling Frequency",
+    "Psi",
+    "Acoustic Frequency"
+  ],
+  "extended_action_header": [
+    "Frame",
+    "Time(s)",
+    "Bx (%)",
+    "By (%)",
+    "Bz (%)",
+    "Alpha (rad)",
+    "Gamma (rad)",
+    "Rolling Frequency (Hz)",
+    "Psi (rad)",
+    "Acoustic Frequency (Hz)",
+    "Motion Heading (rad)",
+    "State",
+    "Segment",
+    "Protocol",
+    "Note"
+  ]
+}

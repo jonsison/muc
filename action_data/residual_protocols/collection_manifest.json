@@ -1,0 +1,49 @@
+{
+  "created_at": "2026-05-28T14:28:35",
+  "fps": 24.0,
+  "protocols": [
+    {
+      "name": "robot_static_drift",
+      "workbook": "robot_static_drift.xlsx",
+      "manifest": "robot_static_drift.json",
+      "duration_s": 120.0,
+      "sample_count": 2880
+    },
+    {
+      "name": "cell_passive_drift",
+      "workbook": "cell_passive_drift.xlsx",
+      "manifest": "cell_passive_drift.json",
+      "duration_s": 180.0,
+      "sample_count": 4320
+    },
+    {
+      "name": "free_motion_heading_frequency_sweep",
+      "workbook": "free_motion_heading_frequency_sweep.xlsx",
+      "manifest": "free_motion_heading_frequency_sweep.json",
+      "duration_s": 144.0,
+      "sample_count": 3456
+    },
+    {
+      "name": "stop_go_response",
+      "workbook": "stop_go_response.xlsx",
+      "manifest": "stop_go_response.json",
+      "duration_s": 152.0,
+      "sample_count": 3648
+    },
+    {
+      "name": "free_motion_predefined_trajectories",
+      "workbook": "free_motion_predefined_trajectories.xlsx",
+      "manifest": "free_motion_predefined_trajectories.json",
+      "duration_s": 153.0,
+      "sample_count": 3672
+    },
+    {
+      "name": "multi_cell_threading_open_loop",
+      "workbook": "multi_cell_threading_open_loop.xlsx",
+      "manifest": "multi_cell_threading_open_loop.json",
+      "duration_s": 90.5,
+      "sample_count": 2172
+    }
+  ],
+  "next_step": "Run each workbook as an open-loop action protocol while recording video and tracking data."
+}
