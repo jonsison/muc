@@ -27,6 +27,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from classes.tracker_class import VideoThread
+from classes.camera_detection import flir_camera_detected
 from classes.gui_widgets import Ui_MainWindow
 
 from classes.robot_class import Robot
@@ -112,6 +113,10 @@ class MainWindow(QtWidgets.QMainWindow):
         self.cells = []
         self.videopath = 0
         self.cap = None
+        self.video_width = 0
+        self.video_height = 0
+        self.videofps = 24
+        self.totalnumframes = 0
         self.tracker = None
         self._ensure_stage_follow_widgets()
         self.stage_port = "COM7"
@@ -3569,7 +3574,27 @@ class MainWindow(QtWidgets.QMainWindow):
 
     
     def setFile(self):
+        if self.cap is not None:
+            self.cap.release()
+            self.cap = None
+
         if self.videopath == 0:
+            try:
+                camera_detected = flir_camera_detected()
+            except Exception as exc:
+                self.tbprint("FLIR camera detection failed: {}".format(exc))
+                camera_detected = False
+
+            if not camera_detected:
+                self.cap = None
+                self.ui.pausebutton.hide()
+                self.ui.leftbutton.hide()
+                self.ui.rightbutton.hide()
+                self.ui.frameslider.hide()
+                self.ui.VideoFeedLabel.setPixmap(QtGui.QPixmap())
+                self.tbprint("No FLIR camera detected. Connect one via USB to start live video.")
+                return False
+
             self.cap = self._build_camera_capture()
             self.ui.pausebutton.hide()
             self.ui.leftbutton.hide()
@@ -3580,10 +3605,22 @@ class MainWindow(QtWidgets.QMainWindow):
             self.ui.pausebutton.show()
             self.ui.leftbutton.show()
             self.ui.rightbutton.show()
-        
+
+        if self.cap is None or not self.cap.isOpened():
+            if self.cap is not None:
+                self.cap.release()
+            self.cap = None
+            self.tbprint("Unable to open the selected video source.")
+            return False
+
         self.video_width = int(self.cap.get(cv2.CAP_PROP_FRAME_WIDTH))
         self.video_height = int(self.cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
         self.videofps = int(self.cap.get(cv2.CAP_PROP_FPS)) or 24
+        if self.video_width <= 0 or self.video_height <= 0:
+            self.cap.release()
+            self.cap = None
+            self.tbprint("Video source returned invalid frame dimensions.")
+            return False
         self.tbprint("Width: {}  --  Height: {}  --  Fps: {}".format(self.video_width,self.video_height,self.videofps))
 
         self.aspectratio = (self.video_width / self.video_height)
@@ -3607,6 +3644,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         #if not self.ui.startbutton.isChecked(): #clear the pixmap
         self.ui.VideoFeedLabel.setPixmap(QtGui.QPixmap())
+        return True
         
 
 
@@ -4042,6 +4080,11 @@ class MainWindow(QtWidgets.QMainWindow):
     def start(self):
 
         if self.ui.startbutton.isChecked():
+            if not self.setFile():
+                self.ui.startbutton.setChecked(False)
+                self.ui.startbutton.setText("Start")
+                return
+
             #connect to arduino
             self.arduino = ArduinoHandler(self.tbprint, self.arduino_port)
             self.arduino.connect()
@@ -4051,7 +4094,6 @@ class MainWindow(QtWidgets.QMainWindow):
             if self.videopath is not None:
 
                 self.frame_number = 0
-                self.setFile()
                 
                 self.tracker = VideoThread(self)
                 self.tracker.cropped_frame_signal.connect(self.update_croppedimage)
