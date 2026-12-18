@@ -4,7 +4,6 @@ from PyQt5.QtCore import Qt
 import queue
 import cv2
 import os
-from os.path import expanduser
 import openpyxl
 from datetime import datetime
 from pathlib import Path
@@ -89,18 +88,10 @@ class MainWindow(QtWidgets.QMainWindow):
       
         #create folder in homerdiractory of user
         if "Windows" in platform.platform():
-            home_dir = expanduser("D:")
-            new_dir_name = "Tracking Data"
-            desktop_path = os.path.join(home_dir, "Microrobots")
-            self.new_dir_path = os.path.join(desktop_path, new_dir_name)
-            if not os.path.exists(self.new_dir_path):
-                os.makedirs(self.new_dir_path)
+            self.new_dir_path = str(Path.home() / "Microrobots" / "Tracking Data")
+            Path(self.new_dir_path).mkdir(parents=True, exist_ok=True)
         else:
-            #home_dir = expanduser("~")
-            #new_dir_name = "Tracking Data"
-            #desktop_path = os.path.join(home_dir, "Desktop")
-            
-            self.new_dir_path = "Data"#os.path.join(desktop_path, new_dir_name)
+            self.new_dir_path = "Data"
             if not os.path.exists(self.new_dir_path):
                 os.makedirs(self.new_dir_path)
 

@@ -13,6 +13,8 @@ Create the environment without modifying the existing `.venv`:
 
 The Windows `py -3.10` launcher is not registered on this machine, which is why the explicit Python 3.10 path is used.
 
+On Windows, tracking data is saved under `%USERPROFILE%\Microrobots\Tracking Data`.
+
 `main.py` deliberately imports PyTorch before the GUI imports EasyPySpin/PySpin. Both packages bundle `libiomp5md.dll`; importing PySpin first causes the `shm.dll` / WinError 127 failure. Keep that import order.
 
 Verify the environment:
