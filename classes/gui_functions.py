@@ -4,7 +4,6 @@ from PyQt5.QtCore import Qt
 import queue
 import cv2
 import os
-from os.path import expanduser
 import openpyxl
 from datetime import datetime
 from pathlib import Path
@@ -27,6 +26,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from classes.tracker_class import VideoThread
+from classes.camera_detection import flir_camera_detected
 from classes.gui_widgets import Ui_MainWindow
 
 from classes.robot_class import Robot
@@ -88,18 +88,10 @@ class MainWindow(QtWidgets.QMainWindow):
       
         #create folder in homerdiractory of user
         if "Windows" in platform.platform():
-            home_dir = expanduser("D:")
-            new_dir_name = "Tracking Data"
-            desktop_path = os.path.join(home_dir, "Microrobots")
-            self.new_dir_path = os.path.join(desktop_path, new_dir_name)
-            if not os.path.exists(self.new_dir_path):
-                os.makedirs(self.new_dir_path)
+            self.new_dir_path = str(Path.home() / "Microrobots" / "Tracking Data")
+            Path(self.new_dir_path).mkdir(parents=True, exist_ok=True)
         else:
-            #home_dir = expanduser("~")
-            #new_dir_name = "Tracking Data"
-            #desktop_path = os.path.join(home_dir, "Desktop")
-            
-            self.new_dir_path = "Data"#os.path.join(desktop_path, new_dir_name)
+            self.new_dir_path = "Data"
             if not os.path.exists(self.new_dir_path):
                 os.makedirs(self.new_dir_path)
 
@@ -112,6 +104,10 @@ class MainWindow(QtWidgets.QMainWindow):
         self.cells = []
         self.videopath = 0
         self.cap = None
+        self.video_width = 0
+        self.video_height = 0
+        self.videofps = 24
+        self.totalnumframes = 0
         self.tracker = None
         self._ensure_stage_follow_widgets()
         self.stage_port = "COM7"
@@ -195,6 +191,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.experiment_actions_status = False
         self.experiment_actions_index = 0
         self.experiment_last_segment = None
+        self.experiment_actions_timed = False
+        self.experiment_actions_started_at = None
+        self.experiment_equal_field_before = None
 
         self._configure_control_panel_layout()
         self._last_log_text = None
@@ -286,6 +285,10 @@ class MainWindow(QtWidgets.QMainWindow):
             self.joystick = pygame.joystick.Joystick(0)
             self.joystick.init()
             self.tbprint("Connected to: "+str(self.joystick.get_name()))
+
+        self.joystick_poll_timer = QtCore.QTimer(self)
+        self.joystick_poll_timer.setInterval(33)
+        self.joystick_poll_timer.timeout.connect(self._poll_joystick_without_camera)
         
       
         self.bx_sensor = 0
@@ -2430,16 +2433,21 @@ class MainWindow(QtWidgets.QMainWindow):
         if not file_path:
             return
         try:
-            actions = self._read_protocol_actions(Path(file_path))
+            actions, time_based = self._read_protocol_actions(Path(file_path))
         except Exception as exc:
             self.tbprint("Protocol load failed: {}".format(exc))
             self.experiment_actions = []
             self.experiment_actions_path = None
+            self.experiment_actions_timed = False
+            self.experiment_actions_started_at = None
+            self.experiment_equal_field_before = None
             self.data_record_protocol = None
             self.data_record_segment = None
             return
         self.experiment_actions = actions
         self.experiment_actions_path = file_path
+        self.experiment_actions_timed = time_based
+        self.experiment_actions_started_at = None
         self.experiment_actions_index = 0
         self.experiment_last_segment = None
         self.data_record_protocol = None
@@ -2462,11 +2470,15 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.ui.rollradio.setChecked(True)
             self.experiment_actions_status = True
             self.experiment_actions_index = 0
+            self.experiment_actions_started_at = time.monotonic()
+            self.experiment_equal_field_before = bool(self.ui.equal_field_checkbox.isChecked())
             self.experiment_last_segment = None
             self.ui.apply_actions.setText("Stop Protocol")
+            timing_label = " (time-based)" if self.experiment_actions_timed else ""
             self.tbprint(
-                "Protocol running: {} rows. Start/keep video recording enabled to save data.".format(
-                    len(self.experiment_actions)
+                "Protocol running: {} rows{}. Start/keep video recording enabled to save data.".format(
+                    len(self.experiment_actions),
+                    timing_label,
                 )
             )
         else:
@@ -2475,7 +2487,15 @@ class MainWindow(QtWidgets.QMainWindow):
     def _stop_experiment_protocol(self, message=None):
         self.experiment_actions_status = False
         self.experiment_actions_index = 0
+        self.experiment_actions_started_at = None
         self.experiment_last_segment = None
+        if self.experiment_equal_field_before is not None:
+            equal_field = self.experiment_equal_field_before
+            if self.ui.equal_field_checkbox.isChecked() != equal_field:
+                self.ui.equal_field_checkbox.setChecked(equal_field)
+            else:
+                self.equal_field_status = int(equal_field)
+            self.experiment_equal_field_before = None
         self.data_record_state = None
         self.data_record_protocol = None
         self.data_record_segment = None
@@ -2489,6 +2509,19 @@ class MainWindow(QtWidgets.QMainWindow):
     def _read_protocol_actions(self, workbook_path):
         workbook = openpyxl.load_workbook(workbook_path, data_only=True, read_only=True)
         try:
+            playback_mode = "frame"
+            field_scale = 1.0
+            if "Metadata" in workbook.sheetnames:
+                metadata_rows = workbook["Metadata"].iter_rows(values_only=True)
+                next(metadata_rows, None)
+                for key, value, *_ in metadata_rows:
+                    normalized_key = str(key or "").strip().lower().replace("_", " ")
+                    if normalized_key == "playback mode":
+                        playback_mode = str(value or "").strip().lower()
+                    elif normalized_key == "field units":
+                        if str(value or "").strip().lower() == "percent":
+                            field_scale = 0.01
+
             sheet = workbook["Protocol Actions"] if "Protocol Actions" in workbook.sheetnames else workbook.active
             rows = sheet.iter_rows(values_only=True)
             headers = [str(value).strip() if value is not None else "" for value in next(rows)]
@@ -2499,9 +2532,10 @@ class MainWindow(QtWidgets.QMainWindow):
                     continue
                 action = {
                     "frame": int(self._protocol_number(row, ["Frame"], len(actions) + 1)),
-                    "bx": self._protocol_number(row, ["Bx (%)", "Bx"], 0.0),
-                    "by": self._protocol_number(row, ["By (%)", "By"], 0.0),
-                    "bz": self._protocol_number(row, ["Bz (%)", "Bz"], 0.0),
+                    "time_s": self._protocol_number(row, ["Time(s)", "Time (s)"], None),
+                    "bx": field_scale * self._protocol_number(row, ["Bx (%)", "Bx"], 0.0),
+                    "by": field_scale * self._protocol_number(row, ["By (%)", "By"], 0.0),
+                    "bz": field_scale * self._protocol_number(row, ["Bz (%)", "Bz"], 0.0),
                     "alpha": self._protocol_number(row, ["Alpha (rad)", "Alpha"], 0.0),
                     "gamma": self._protocol_number(row, ["Gamma (rad)", "Gamma"], 0.0),
                     "freq": self._protocol_number(
@@ -2518,21 +2552,42 @@ class MainWindow(QtWidgets.QMainWindow):
                     "state": self._protocol_text(row, ["State"], "protocol"),
                     "segment": self._protocol_text(row, ["Segment"], ""),
                     "protocol": self._protocol_text(row, ["Protocol"], Path(workbook_path).stem),
+                    "equal_field": self._protocol_number(row, ["Equal Field?", "Equal Field"], None),
                 }
                 actions.append(action)
         finally:
             workbook.close()
         if not actions:
             raise ValueError("no action rows found")
-        return actions
+        time_based = playback_mode == "realtime"
+        if time_based:
+            times = [action["time_s"] for action in actions]
+            if any(value is None for value in times):
+                raise ValueError("time-based protocol rows must include Time(s)")
+            if times[0] != 0.0 or any(later < earlier for earlier, later in zip(times, times[1:])):
+                raise ValueError("time-based protocol times must start at 0 and be non-decreasing")
+        return actions, time_based
 
     def _apply_experiment_protocol_row(self):
-        if self.experiment_actions_index >= len(self.experiment_actions):
+        if self.experiment_actions_timed:
+            if self.experiment_actions_index >= len(self.experiment_actions):
+                self._stop_experiment_protocol("Protocol complete.")
+                return False
+            elapsed_s = max(0.0, time.monotonic() - self.experiment_actions_started_at)
+            while (
+                self.experiment_actions_index < len(self.experiment_actions)
+                and self.experiment_actions[self.experiment_actions_index]["time_s"] <= elapsed_s
+            ):
+                self.experiment_actions_index += 1
+            if self.experiment_actions_index == 0:
+                return True
+            row = self.experiment_actions[self.experiment_actions_index - 1]
+        elif self.experiment_actions_index >= len(self.experiment_actions):
             self._stop_experiment_protocol("Protocol complete.")
             return False
-
-        row = self.experiment_actions[self.experiment_actions_index]
-        self.experiment_actions_index += 1
+        else:
+            row = self.experiment_actions[self.experiment_actions_index]
+            self.experiment_actions_index += 1
         self.Bx = row["bx"]
         self.By = row["by"]
         self.Bz = row["bz"]
@@ -2546,6 +2601,12 @@ class MainWindow(QtWidgets.QMainWindow):
             Path(self.experiment_actions_path).stem if self.experiment_actions_path else "protocol"
         )
         self.data_record_segment = row.get("segment") or ""
+        if row.get("equal_field") is not None:
+            equal_field = bool(row["equal_field"])
+            if self.ui.equal_field_checkbox.isChecked() != equal_field:
+                self.ui.equal_field_checkbox.setChecked(equal_field)
+            else:
+                self.equal_field_status = int(equal_field)
 
         segment = row.get("segment", "")
         if segment and segment != self.experiment_last_segment:
@@ -2858,25 +2919,7 @@ class MainWindow(QtWidgets.QMainWindow):
             
         #if joystick is on use the joystick though
         elif self.joystick_status == True:
-            type, self.Bx, self.By, self.Bz, self.alpha, self.gamma, self.freq, self.psi, _ = self.joystick_actions.run(self.joystick)
-            self.psi = psi_cmd
-            self.acoustic_frequency = 0
-
-    
-
-            if type == 1:
-                self.gamma = np.radians(180)
-                self.freq = self.ui.spinningfreqbox.value()
-            
-            elif type == 2:
-                self.gamma = np.radians(0)
-                self.freq = self.ui.spinningfreqbox.value()
-            
-            else:
-                self.gamma = gamma_cmd
-                if self.freq != 0:
-                    self.freq = magnetic_freq
-                    
+            self._update_joystick_actions(magnetic_freq, gamma_cmd, psi_cmd)
                         
         
         
@@ -3248,18 +3291,76 @@ class MainWindow(QtWidgets.QMainWindow):
             
     
 
+    def _ensure_arduino_connection(self):
+        if self.arduino_port is None:
+            self.tbprint("Arduino unavailable: select a serial port first.")
+            return False
+        if self.arduino is None or self.arduino.conn is None:
+            self.arduino = ArduinoHandler(self.tbprint, self.arduino_port)
+            self.arduino.connect()
+        return self.arduino.conn is not None
+
+    def _update_joystick_actions(self, magnetic_freq, gamma_cmd, psi_cmd):
+        joystick_type, self.Bx, self.By, self.Bz, self.alpha, self.gamma, self.freq, self.psi, _ = (
+            self.joystick_actions.run(self.joystick)
+        )
+        self.psi = psi_cmd
+        self.acoustic_frequency = 0
+
+        if joystick_type == 1:
+            self.gamma = np.radians(180)
+            self.freq = self.ui.spinningfreqbox.value()
+        elif joystick_type == 2:
+            self.gamma = np.radians(0)
+            self.freq = self.ui.spinningfreqbox.value()
+        else:
+            self.gamma = gamma_cmd
+            if self.freq != 0:
+                self.freq = magnetic_freq
+
+    def _poll_joystick_without_camera(self):
+        if not self.joystick_status:
+            self.joystick_poll_timer.stop()
+            return
+        if self.tracker is not None and self.tracker.isRunning():
+            self.joystick_poll_timer.stop()
+            return
+        if self.arduino is None or self.arduino.conn is None:
+            self.joystick_status = False
+            self.ui.joystickbutton.setChecked(False)
+            self.ui.joystickbutton.setText("Joystick")
+            self.joystick_poll_timer.stop()
+            self.apply_actions(False)
+            self.tbprint("Joystick stopped: Arduino connection is unavailable.")
+            return
+
+        self._update_joystick_actions(
+            self.ui.magneticfrequencydial.value(),
+            np.radians(self.ui.gammadial.value()),
+            np.radians(self.ui.psidial.value()),
+        )
+        self.apply_actions(True)
+
     def toggle_joystick_status(self):
         if pygame.joystick.get_count() != 0:
             if self.ui.joystickbutton.isChecked():
+                if not self._ensure_arduino_connection():
+                    self.ui.joystickbutton.setChecked(False)
+                    self.ui.joystickbutton.setText("Joystick")
+                    return
                 self.joystick_status = True
                 self.ui.joystickbutton.setText("Stop")
+                if self.tracker is None or not self.tracker.isRunning():
+                    self.joystick_poll_timer.start()
                 self.tbprint("Joystick started.")
             else:
                 self.joystick_status = False
+                self.joystick_poll_timer.stop()
                 self.ui.joystickbutton.setText("Joystick")
                 self.tbprint("Joystick stopped.")
                 self.apply_actions(False)
         else:
+            self.ui.joystickbutton.setChecked(False)
             self.tbprint("No joystick detected.", cooldown_s=10.0)
         self._refresh_operation_hint()
        
@@ -3569,7 +3670,27 @@ class MainWindow(QtWidgets.QMainWindow):
 
     
     def setFile(self):
+        if self.cap is not None:
+            self.cap.release()
+            self.cap = None
+
         if self.videopath == 0:
+            try:
+                camera_detected = flir_camera_detected()
+            except Exception as exc:
+                self.tbprint("FLIR camera detection failed: {}".format(exc))
+                camera_detected = False
+
+            if not camera_detected:
+                self.cap = None
+                self.ui.pausebutton.hide()
+                self.ui.leftbutton.hide()
+                self.ui.rightbutton.hide()
+                self.ui.frameslider.hide()
+                self.ui.VideoFeedLabel.setPixmap(QtGui.QPixmap())
+                self.tbprint("No FLIR camera detected. Connect one via USB to start live video.")
+                return False
+
             self.cap = self._build_camera_capture()
             self.ui.pausebutton.hide()
             self.ui.leftbutton.hide()
@@ -3580,10 +3701,22 @@ class MainWindow(QtWidgets.QMainWindow):
             self.ui.pausebutton.show()
             self.ui.leftbutton.show()
             self.ui.rightbutton.show()
-        
+
+        if self.cap is None or not self.cap.isOpened():
+            if self.cap is not None:
+                self.cap.release()
+            self.cap = None
+            self.tbprint("Unable to open the selected video source.")
+            return False
+
         self.video_width = int(self.cap.get(cv2.CAP_PROP_FRAME_WIDTH))
         self.video_height = int(self.cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
         self.videofps = int(self.cap.get(cv2.CAP_PROP_FPS)) or 24
+        if self.video_width <= 0 or self.video_height <= 0:
+            self.cap.release()
+            self.cap = None
+            self.tbprint("Video source returned invalid frame dimensions.")
+            return False
         self.tbprint("Width: {}  --  Height: {}  --  Fps: {}".format(self.video_width,self.video_height,self.videofps))
 
         self.aspectratio = (self.video_width / self.video_height)
@@ -3607,6 +3740,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         #if not self.ui.startbutton.isChecked(): #clear the pixmap
         self.ui.VideoFeedLabel.setPixmap(QtGui.QPixmap())
+        return True
         
 
 
@@ -4042,21 +4176,24 @@ class MainWindow(QtWidgets.QMainWindow):
     def start(self):
 
         if self.ui.startbutton.isChecked():
-            #connect to arduino
-            self.arduino = ArduinoHandler(self.tbprint, self.arduino_port)
-            self.arduino.connect()
+            if not self.setFile():
+                self.ui.startbutton.setChecked(False)
+                self.ui.startbutton.setText("Start")
+                return
+
+            self._ensure_arduino_connection()
            
   
 
             if self.videopath is not None:
 
                 self.frame_number = 0
-                self.setFile()
                 
                 self.tracker = VideoThread(self)
                 self.tracker.cropped_frame_signal.connect(self.update_croppedimage)
                 self.tracker.actions_frame_signal.connect(self.update_actions_frame)
                 self.tracker.start()
+                self.joystick_poll_timer.stop()
                
                 
                 
@@ -4067,6 +4204,7 @@ class MainWindow(QtWidgets.QMainWindow):
         
                 
         else:
+            self.joystick_poll_timer.stop()
             self.ui.VideoFeedLabel.setStyleSheet("background-color: rgb(0,0,0); border:2px solid rgb(255, 132, 116); ")
             self.ui.CroppedVideoFeedLabel.setStyleSheet("background-color: rgb(0,0,0); border:2px solid rgb(255, 132, 116); ")
             
@@ -4096,6 +4234,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 was_joystick_active = bool(self.joystick_status or self.ui.joystickbutton.isChecked())
                 self.joystick_status = False
                 self.ui.joystickbutton.setText("Joystick")
+                self.joystick_poll_timer.stop()
                 if was_joystick_active:
                     self.tbprint("Joystick stopped.")
                 self.ui.joystickbutton.setChecked(False)
@@ -4364,6 +4503,8 @@ class MainWindow(QtWidgets.QMainWindow):
         called when x button is pressed
         """
         
+        self.joystick_poll_timer.stop()
+
         if self.tracker is not None:
             self.tracker.stop()
         #self.recorder.stop()
@@ -4372,7 +4513,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.simulator.stop()
         
         if self.arduino is not None:
-            self.arduino.close()
             self.apply_actions(False)
+            self.arduino.close()
 
         self._disconnect_stage_controller()

@@ -36,6 +36,7 @@ EXTENDED_ACTION_HEADER = [
     "Segment",
     "Protocol",
     "Note",
+    "Equal Field?",
 ]
 
 
@@ -56,6 +57,7 @@ class ProtocolSample:
     segment: str
     protocol: str
     note: str = ""
+    equal_field: Optional[bool] = None
 
 
 @dataclass(frozen=True)
@@ -87,6 +89,10 @@ class ExperimentProtocol:
 
     @property
     def duration_s(self) -> float:
+        if self.metadata.get("playback_mode") == "realtime":
+            scheduled_duration = self.metadata.get("duration_s")
+            if isinstance(scheduled_duration, (int, float)):
+                return float(scheduled_duration)
         return len(self.samples) / max(self.fps, 1e-9)
 
     def add_hold(self, duration_s: float, *, state: str = "idle", segment: str = "hold", note: str = "") -> None:
@@ -245,6 +251,7 @@ class ExperimentProtocol:
                     sample.segment,
                     sample.protocol,
                     sample.note,
+                    int(sample.equal_field) if sample.equal_field is not None else None,
                 ]
             )
 
@@ -538,6 +545,84 @@ def build_standard_protocols(fps: float = 24.0) -> List[ExperimentProtocol]:
     threading.add_hold(2.0, state="idle", segment="post_threading_baseline")
 
     return [drift, cell_drift, free_sweep, stop_go, curves, threading]
+
+
+def build_magnetic_pulse_protocol() -> ExperimentProtocol:
+    """Build a 24-hour, time-based protocol with alternating 1 Hz x-axis pulses."""
+
+    protocol = ExperimentProtocol(
+        "magnetic_pulse_x_24h",
+        fps=24.0,
+        metadata={
+            "playback_mode": "realtime",
+            "duration_s": 24.0 * 60.0 * 60.0,
+            "purpose": "50% x-axis field alternating every 0.5 s for 1 h every 4 h",
+            "field_strength_percent": 50,
+            "field_units": "percent",
+            "direction_toggle_hz": 1.0,
+            "rolling_frequency_hz": 0.0,
+            "direction_half_period_s": 0.5,
+            "pulse_duration_s": 3600.0,
+            "cycle_period_s": 14400.0,
+            "equal_field": True,
+        },
+    )
+    total_duration_s = 24.0 * 60.0 * 60.0
+    pulse_duration_s = 60.0 * 60.0
+    cycle_period_s = 4.0 * 60.0 * 60.0
+    direction_half_period_s = 0.5
+    pulse_count = int(pulse_duration_s / direction_half_period_s)
+
+    def append_action(time_s: float, *, field_x: float, state: str, segment: str, note: str) -> None:
+        frame = len(protocol.samples) + 1
+        protocol.samples.append(
+            ProtocolSample(
+                frame=frame,
+                time_s=time_s,
+                bx=field_x,
+                by=0.0,
+                bz=0.0,
+                alpha_rad=0.0,
+                gamma_rad=math.pi / 2.0,
+                rolling_frequency_hz=0.0,
+                psi_rad=math.pi / 2.0,
+                acoustic_frequency_hz=0.0,
+                motion_heading_rad=0.0,
+                state=state,
+                segment=segment,
+                protocol=protocol.name,
+                note=note,
+                equal_field=True,
+            )
+        )
+
+    for cycle_start_s in range(0, int(total_duration_s), int(cycle_period_s)):
+        for pulse_idx in range(pulse_count):
+            pulse_start_s = cycle_start_s + pulse_idx * direction_half_period_s
+            sign = 1.0 if pulse_idx % 2 == 0 else -1.0
+            append_action(
+                pulse_start_s,
+                field_x=sign * 50.0,
+                state="pulse",
+                segment="pulse_on",
+                note="+x" if sign > 0 else "-x",
+            )
+        append_action(
+            cycle_start_s + pulse_duration_s,
+            field_x=0.0,
+            state="idle",
+            segment="pulse_off",
+            note="field off for remainder of 4-hour cycle",
+        )
+
+    append_action(
+        total_duration_s,
+        field_x=0.0,
+        state="complete",
+        segment="protocol_complete",
+        note="24-hour schedule complete",
+    )
+    return protocol
 
 
 def write_standard_collection(output_dir: Path, *, fps: float = 24.0) -> List[Path]:
